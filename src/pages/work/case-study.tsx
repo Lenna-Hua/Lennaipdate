@@ -26,6 +26,15 @@ import { Eyebrow, SPLIT_COLUMNS } from "@/components/layout/SplitShowcase";
 import { scrollPageTo, useLenis, useScrollLock } from "@/lib/smooth-scroll";
 import { CaseStudyLock } from "@/components/CaseStudyLock";
 import { ProcessStack, parseStepsFromBullets, type ProcessLayout, type ProcessStep } from "@/components/ProcessStack";
+import {
+  ComparisonTable,
+  ResearchQuotes,
+  StatsGrid,
+  type ComparisonColumn,
+  type ComparisonRow,
+  type QuoteItem,
+  type StatItem,
+} from "@/components/CaseStudyResearchBlocks";
 import { renderRichText, stripRichText } from "@/lib/rich-text";
 import { isMockupDevice, isMockupLayout, type ScreenMeta } from "@/lib/device-mockup";
 import { fetchCaseStudy, unlockCaseStudy, type CaseStudyAccess } from "@/lib/case-study-access";
@@ -83,7 +92,18 @@ function ClampedText({ children, lines = 6 }: { children: React.ReactNode; lines
   );
 }
 
-type SectionType = "text" | "image" | "video" | "problem-solution" | "embed" | "mockup" | "cta" | "process";
+type SectionType =
+  | "text"
+  | "image"
+  | "video"
+  | "problem-solution"
+  | "embed"
+  | "mockup"
+  | "cta"
+  | "process"
+  | "stats"
+  | "quotes"
+  | "comparison";
 
 interface ContentSection {
   id: string;
@@ -118,7 +138,7 @@ interface ContentSection {
   height?: number;
   transparent?: boolean;
   loop?: boolean;
-  columns?: 1 | 2 | 3;
+  columns?: 1 | 2 | 3 | 4;
   slideshow?: boolean;
   images?: string[];
   imageCaptions?: string[];
@@ -129,6 +149,11 @@ interface ContentSection {
   screenMeta?: ScreenMeta[];
   interactive?: boolean;
   mockupWidth?: number;
+  stats?: StatItem[];
+  quotes?: QuoteItem[];
+  tableColumns?: ComparisonColumn[];
+  tableRows?: ComparisonRow[];
+  tableRowHeader?: string;
 }
 
 interface Project {
@@ -1022,7 +1047,95 @@ function SectionBlock({
   ) {
     return <ProcessSection section={section} expanded={expanded} />;
   }
+  if (section.type === "stats") {
+    return <StatsSection section={section} expanded={expanded} />;
+  }
+  if (section.type === "quotes") {
+    return <QuotesSection section={section} expanded={expanded} />;
+  }
+  if (section.type === "comparison") {
+    return <ComparisonSection section={section} expanded={expanded} />;
+  }
   return <SectionBlockText section={section} expanded={expanded} />;
+}
+
+function ResearchSectionChrome({
+  section,
+  expanded,
+  children,
+}: {
+  section: ContentSection;
+  expanded: boolean;
+  children: React.ReactNode;
+}) {
+  const title = pickExpanded(expanded, section.title, section.titleDetail);
+  const summary = pickExpanded(expanded, section.summary, section.summaryDetail);
+  const body = pickExpanded(expanded, section.body, section.bodyDetail);
+  return (
+    <>
+      {(title || summary) && (
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          {title && <h2 className={SECTION_TITLE}>{renderRichText(title)}</h2>}
+          {summary && (
+            <p className="max-w-3xl text-foreground text-lg md:text-2xl leading-snug tracking-tight">
+              {renderRichText(summary)}
+            </p>
+          )}
+        </div>
+      )}
+      {body && (
+        <p className="max-w-3xl text-foreground/80 text-base md:text-lg leading-relaxed whitespace-pre-line">
+          {renderRichText(body)}
+        </p>
+      )}
+      {children}
+    </>
+  );
+}
+
+function StatsSection({ section, expanded }: { section: ContentSection; expanded: boolean }) {
+  const floatIn = useFloatIn();
+  const stats = (section.stats ?? []).filter((s) => s.value?.trim() || s.label?.trim());
+  if (!stats.length && !section.title && !section.body) return null;
+  const columns = section.columns === 3 || section.columns === 4 ? section.columns : 2;
+  return (
+    <motion.div id={`cs-${section.id}`} className="flex flex-col gap-5" {...floatIn}>
+      <ResearchSectionChrome section={section} expanded={expanded}>
+        <StatsGrid items={stats} columns={columns} />
+      </ResearchSectionChrome>
+    </motion.div>
+  );
+}
+
+function QuotesSection({ section, expanded }: { section: ContentSection; expanded: boolean }) {
+  const floatIn = useFloatIn();
+  const quotes = (section.quotes ?? []).filter((q) => q.text?.trim());
+  if (!quotes.length && !section.title) return null;
+  return (
+    <motion.div id={`cs-${section.id}`} className="flex flex-col gap-5" {...floatIn}>
+      <ResearchSectionChrome section={section} expanded={expanded}>
+        <ResearchQuotes items={quotes} />
+      </ResearchSectionChrome>
+    </motion.div>
+  );
+}
+
+function ComparisonSection({ section, expanded }: { section: ContentSection; expanded: boolean }) {
+  const floatIn = useFloatIn();
+  const columns = section.tableColumns ?? [];
+  const rows = section.tableRows ?? [];
+  if ((!columns.length || !rows.length) && !section.title && !section.body) return null;
+  return (
+    <motion.div id={`cs-${section.id}`} className="flex flex-col gap-5" {...floatIn}>
+      <ResearchSectionChrome section={section} expanded={expanded}>
+        <ComparisonTable
+          columns={columns}
+          rows={rows}
+          rowHeaderLabel={section.tableRowHeader || "platform"}
+        />
+      </ResearchSectionChrome>
+    </motion.div>
+  );
 }
 
 function ProcessSection({ section, expanded }: { section: ContentSection; expanded: boolean }) {

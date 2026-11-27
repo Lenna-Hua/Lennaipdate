@@ -1462,6 +1462,100 @@
         "solution": "Reviewed how existing mental health and community apps handle emergency contacts, posting identity, and data visibility, to identify where assumptions of disclosure created risk.\n\nGathered survey feedback directly from LGBTQIA+ youth on discretion needs, including the explicit requirement for a non-outing interface.\n\nMapped visibility needs across five distinct user journeys: reaching out for help, connecting with peers, finding practical resources, adjusting app appearance, and private reflection.\n\nDesigned each feature around user-controlled visibility rather than a single global privacy setting."
       },
       {
+        "id": "qc-research-stats",
+        "type": "stats",
+        "visibility": "always",
+        "title": "Research",
+        "columns": 2,
+        "stats": [
+          { "value": "31", "label": "literature sources synthesized" },
+          { "value": "11", "label": "peer apps reviewed" },
+          { "value": "2", "label": "surveys conducted" },
+          { "value": "5+", "label": "personas developed" }
+        ]
+      },
+      {
+        "id": "qc-research-quotes",
+        "type": "quotes",
+        "visibility": "always",
+        "quotes": [
+          {
+            "text": "I need something that doesn't look like a queer app if someone looks over my shoulder",
+            "source": "survey, p-10"
+          },
+          {
+            "text": "Most apps assume you're out, or at least safe enough to be visibly queer on your own phone",
+            "source": "interview notes"
+          }
+        ]
+      },
+      {
+        "id": "qc-competitive",
+        "type": "comparison",
+        "visibility": "always",
+        "title": "",
+        "body": "Existing platforms leave gaps in the areas that matter most for LGBTQIA+ youth: stealth, crisis configuration, resource diversity, and data privacy.",
+        "tableRowHeader": "platform",
+        "tableColumns": [
+          { "id": "stealth", "label": "stealth ui" },
+          { "id": "crisis", "label": "crisis config." },
+          { "id": "resources", "label": "diverse resources" },
+          { "id": "privacy", "label": "data privacy" }
+        ],
+        "tableRows": [
+          {
+            "id": "trevorspace",
+            "label": "trevorspace",
+            "cells": {
+              "stealth": { "level": "none" },
+              "crisis": { "level": "none" },
+              "resources": { "level": "partial" },
+              "privacy": { "level": "none" }
+            }
+          },
+          {
+            "id": "youthline",
+            "label": "youthline",
+            "cells": {
+              "stealth": { "level": "none" },
+              "crisis": { "level": "partial" },
+              "resources": { "level": "none" },
+              "privacy": { "level": "none" }
+            }
+          },
+          {
+            "id": "crisis-text-line",
+            "label": "crisis text line",
+            "cells": {
+              "stealth": { "level": "none" },
+              "crisis": { "level": "full" },
+              "resources": { "level": "none" },
+              "privacy": { "level": "partial" }
+            }
+          },
+          {
+            "id": "it-gets-better",
+            "label": "it gets better",
+            "cells": {
+              "stealth": { "level": "none" },
+              "crisis": { "level": "none" },
+              "resources": { "level": "partial" },
+              "privacy": { "level": "none" }
+            }
+          },
+          {
+            "id": "quiet-circle",
+            "label": "quiet circle",
+            "cells": {
+              "stealth": { "level": "full" },
+              "crisis": { "level": "full" },
+              "resources": { "level": "full" },
+              "privacy": { "level": "full" }
+            }
+          }
+        ]
+      },
+      {
         "id": "1784353782016",
         "body": "",
         "type": "text",

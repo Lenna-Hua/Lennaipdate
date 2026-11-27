@@ -20,11 +20,14 @@ import {
   ExternalLink,
   Film,
   GitCommitHorizontal,
+  Hash,
   Image as ImageIcon,
   Layers,
   Lock,
   Plus,
+  Quote,
   Smartphone,
+  Table2,
   Trash2,
 } from "lucide-react";
 import { stripRichText } from "@/lib/rich-text";
@@ -44,6 +47,11 @@ import {
 import { parseBriefToProject } from "@/lib/case-study-brief";
 import { MockupSectionEditor } from "./MockupSectionEditor";
 import { ProcessStepsEditor } from "./ProcessStepsEditor";
+import {
+  ComparisonTableEditor,
+  QuotesItemsEditor,
+  StatsItemsEditor,
+} from "./ResearchBlocksEditor";
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -56,6 +64,9 @@ const SECTION_TYPES = new Set<SectionType>([
   "mockup",
   "cta",
   "process",
+  "stats",
+  "quotes",
+  "comparison",
 ]);
 
 /** Saved passwords come back from the server as hashes, never plain text. */
@@ -646,6 +657,9 @@ const SECTION_TYPE_LABEL: Record<SectionType, string> = {
   embed: "Embed",
   cta: "CTA Button (only)",
   process: "Process (step cards)",
+  stats: "Stats (highlight numbers)",
+  quotes: "Research quotes",
+  comparison: "Comparison table",
 };
 
 function SectionTypeIcon({
@@ -671,13 +685,37 @@ function SectionTypeIcon({
   }
   if (type === "embed") return <Code2 className={className} aria-hidden />;
   if (type === "cta") return <ExternalLink className={className} aria-hidden />;
+  if (type === "stats") return <Hash className={className} aria-hidden />;
+  if (type === "quotes") return <Quote className={className} aria-hidden />;
+  if (type === "comparison") return <Table2 className={className} aria-hidden />;
   return <AlignLeft className={className} aria-hidden />;
 }
 
-const ADDABLE_SECTION_TYPES: SectionType[] = ["text", "image", "video", "mockup", "problem-solution", "process", "embed", "cta"];
+const ADDABLE_SECTION_TYPES: SectionType[] = [
+  "text",
+  "image",
+  "video",
+  "mockup",
+  "problem-solution",
+  "process",
+  "stats",
+  "quotes",
+  "comparison",
+  "embed",
+  "cta",
+];
 
 function newSectionId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function defaultComparisonColumns() {
+  return [
+    { id: "stealth", label: "stealth ui" },
+    { id: "crisis", label: "crisis config." },
+    { id: "resources", label: "diverse resources" },
+    { id: "privacy", label: "data privacy" },
+  ];
 }
 
 function createSection(type: SectionType): Section {
@@ -701,6 +739,50 @@ function createSection(type: SectionType): Section {
         { title: "Deliver", body: "" },
       ],
     };
+  if (type === "stats")
+    return {
+      id,
+      type,
+      visibility: "always",
+      title: "Research",
+      columns: 2,
+      stats: [
+        { value: "31", label: "literature sources synthesized" },
+        { value: "11", label: "peer apps reviewed" },
+        { value: "2", label: "surveys conducted" },
+        { value: "5+", label: "personas developed" },
+      ],
+    };
+  if (type === "quotes")
+    return {
+      id,
+      type,
+      visibility: "always",
+      title: "",
+      quotes: [
+        { text: "", source: "" },
+        { text: "", source: "" },
+      ],
+    };
+  if (type === "comparison") {
+    const tableColumns = defaultComparisonColumns();
+    const emptyCells = Object.fromEntries(
+      tableColumns.map((col) => [col.id, { level: "none" as const }]),
+    );
+    return {
+      id,
+      type,
+      visibility: "always",
+      title: "Competitive landscape",
+      body: "",
+      tableRowHeader: "platform",
+      tableColumns,
+      tableRows: [
+        { id: "row-1", label: "", cells: { ...emptyCells } },
+        { id: "row-2", label: "", cells: { ...emptyCells } },
+      ],
+    };
+  }
   if (type === "mockup") return { id, type, visibility: "always", title: "", caption: "", screens: [], device: "phone", layout: "single", background: "" };
   return { id, type, visibility: "always", problem: "", solution: "" };
 }
@@ -1077,7 +1159,10 @@ function SectionsEditor({
                 linkLabel={sec.linkLabel}
                 onChange={(patch) => update(idx, patch)}
               />
-              <MediaWidthPicker value={sec.columns} onChange={(v) => update(idx, { columns: v })} />
+              <MediaWidthPicker
+                value={sec.columns === 2 || sec.columns === 3 ? sec.columns : sec.columns === 1 ? 1 : undefined}
+                onChange={(v) => update(idx, { columns: v })}
+              />
               <CheckboxInput
                 label="Transparent background"
                 checked={!!sec.transparent}
@@ -1117,7 +1202,10 @@ function SectionsEditor({
                 linkLabel={sec.linkLabel}
                 onChange={(patch) => update(idx, patch)}
               />
-              <MediaWidthPicker value={sec.columns} onChange={(v) => update(idx, { columns: v })} />
+              <MediaWidthPicker
+                value={sec.columns === 2 || sec.columns === 3 ? sec.columns : sec.columns === 1 ? 1 : undefined}
+                onChange={(v) => update(idx, { columns: v })}
+              />
               <CheckboxInput
                 label="Loop (autoplay muted, like a GIF)"
                 checked={!!sec.loop}
@@ -1207,6 +1295,45 @@ function SectionsEditor({
                 layout={sec.processLayout ?? "stack"}
                 onLayoutChange={(processLayout) => update(idx, { processLayout })}
                 onChange={(steps) => update(idx, { steps })}
+              />
+            </>
+          )}
+
+          {sec.type === "stats" && (
+            <>
+              <TextInput label="Section Title (optional)" value={sec.title ?? ""} onChange={(v) => update(idx, { title: v })} />
+              <TextInput label="Summary line (optional)" value={sec.summary ?? ""} onChange={(v) => update(idx, { summary: v })} />
+              <TextareaInput label="Intro text (optional)" value={sec.body ?? ""} onChange={(v) => update(idx, { body: v })} rows={2} />
+              <StatsItemsEditor
+                items={sec.stats ?? []}
+                columns={sec.columns === 3 || sec.columns === 4 ? sec.columns : 2}
+                onColumnsChange={(columns) => update(idx, { columns })}
+                onChange={(stats) => update(idx, { stats })}
+              />
+            </>
+          )}
+
+          {sec.type === "quotes" && (
+            <>
+              <TextInput label="Section Title (optional)" value={sec.title ?? ""} onChange={(v) => update(idx, { title: v })} />
+              <QuotesItemsEditor
+                items={sec.quotes ?? []}
+                onChange={(quotes) => update(idx, { quotes })}
+              />
+            </>
+          )}
+
+          {sec.type === "comparison" && (
+            <>
+              <TextInput label="Section Title (optional)" value={sec.title ?? ""} onChange={(v) => update(idx, { title: v })} />
+              <TextareaInput label="Intro text (optional)" value={sec.body ?? ""} onChange={(v) => update(idx, { body: v })} rows={3} />
+              <ComparisonTableEditor
+                columns={sec.tableColumns ?? []}
+                rows={sec.tableRows ?? []}
+                rowHeaderLabel={sec.tableRowHeader ?? "platform"}
+                onColumnsChange={(tableColumns) => update(idx, { tableColumns })}
+                onRowsChange={(tableRows) => update(idx, { tableRows })}
+                onRowHeaderLabelChange={(tableRowHeader) => update(idx, { tableRowHeader })}
               />
             </>
           )}

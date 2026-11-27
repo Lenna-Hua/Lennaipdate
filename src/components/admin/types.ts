@@ -4,6 +4,12 @@ import type { GalleryImageColumns, GalleryImageEntry } from "@/lib/gallery-image
 import type { MockupDevice, MockupLayout, ScreenMeta } from "@/lib/device-mockup";
 import type { MediaUsage } from "@/lib/media-guidelines";
 import type { CoverPlayback } from "@/components/CoverMedia";
+import type {
+  ComparisonColumn,
+  ComparisonRow,
+  QuoteItem,
+  StatItem,
+} from "@/components/CaseStudyResearchBlocks";
 
 export type {
   GalleryImage,
@@ -11,7 +17,27 @@ export type {
   GalleryImageEntry,
 } from "@/lib/gallery-image";
 
-export type SectionType = "text" | "image" | "video" | "problem-solution" | "embed" | "mockup" | "cta" | "process";
+export type {
+  ComparisonCell,
+  ComparisonColumn,
+  ComparisonLevel,
+  ComparisonRow,
+  QuoteItem,
+  StatItem,
+} from "@/components/CaseStudyResearchBlocks";
+
+export type SectionType =
+  | "text"
+  | "image"
+  | "video"
+  | "problem-solution"
+  | "embed"
+  | "mockup"
+  | "cta"
+  | "process"
+  | "stats"
+  | "quotes"
+  | "comparison";
 
 /** One card/box in a Process or User Flow section. */
 export type ProcessStep = { title: string; body?: string; color?: string };
@@ -55,9 +81,10 @@ export type Section = {
   loop?: boolean;
   /**
    * Image/video desktop width: 1 = full row (default), 2 = half, 3 = third.
-   * Consecutive half/third sections share a row.
+   * Stats grid columns: 2 | 3 | 4.
+   * Consecutive half/third media sections share a row.
    */
-  columns?: 1 | 2 | 3;
+  columns?: 1 | 2 | 3 | 4;
   /** Image section: turn into an interactive slideshow (click to see next image). */
   slideshow?: boolean;
   /** Image slideshow: ordered list of slide image URLs. */
@@ -80,6 +107,16 @@ export type Section = {
   steps?: ProcessStep[];
   /** Process display style: "stack" (overlapping cards) or "flow" (Box → Arrow → Box user flow). */
   processLayout?: ProcessLayout;
+  /** Stats: highlight number cards. */
+  stats?: StatItem[];
+  /** Quotes: research / insight quotes with optional source. */
+  quotes?: QuoteItem[];
+  /** Comparison table: category columns. */
+  tableColumns?: ComparisonColumn[];
+  /** Comparison table: platform/row entries. */
+  tableRows?: ComparisonRow[];
+  /** Comparison table: first-column header label (default "platform"). */
+  tableRowHeader?: string;
 };
 
 /**
