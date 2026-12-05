@@ -208,15 +208,14 @@ const defaultData: ContentData = {
 function mergeServerProjects(local: Project[], server: Project[]): Project[] {
   const merged = local.map((p) => {
     if (!p.locked && !p.deferred) return p;
+    // Stubs may match the live record by id, or by slug after an id rematch.
     return server.find((s) => s.id === p.id) ?? server.find((s) => s.slug === p.slug) ?? p;
   });
+  // Append by id only. Shared slugs (e.g. default "new-project") are different
+  // studies and must not block a live case study from entering Admin state.
   const localIds = new Set(merged.map((p) => p.id));
-  const localSlugs = new Set(
-    merged.map((p) => p.slug).filter((slug): slug is string => Boolean(slug)),
-  );
   for (const s of server) {
     if (localIds.has(s.id)) continue;
-    if (s.slug && localSlugs.has(s.slug)) continue;
     merged.push(s);
   }
   return merged;
