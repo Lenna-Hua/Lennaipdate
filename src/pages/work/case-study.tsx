@@ -141,6 +141,10 @@ interface ContentSection {
   transparent?: boolean;
   loop?: boolean;
   columns?: 1 | 2 | 3 | 4;
+  /** auto = tall portraits capped to 4:5; natural = never crop; fit-height = whole image within screen height; crop = use cropAspect. */
+  imageFit?: "auto" | "natural" | "fit-height" | "crop";
+  /** CSS aspect ratio used when imageFit = crop, e.g. "16 / 9". */
+  cropAspect?: string;
   slideshow?: boolean;
   images?: string[];
   imageCaptions?: string[];
@@ -1599,6 +1603,25 @@ function ImageSection({
   const portraitNeedsCap =
     isPortrait && !!imgMeta && imgMeta.h / imgMeta.w > PORTRAIT_MAX_ASPECT;
 
+  // Per-image fit override from the editor. "auto" keeps the legacy 4:5 portrait cap.
+  const fit = section.imageFit ?? "auto";
+  const fitMode: "natural" | "cover" | "fit-height" =
+    fit === "natural"
+      ? "natural"
+      : fit === "fit-height"
+        ? "fit-height"
+        : fit === "crop"
+          ? "cover"
+          : portraitNeedsCap
+            ? "cover"
+            : "natural";
+  const coverAspect =
+    fit === "crop" && section.cropAspect && /^\d+\s*\/\s*\d+$/.test(section.cropAspect.trim())
+      ? section.cropAspect.trim()
+      : fit === "crop"
+        ? "16 / 9"
+        : "4 / 5";
+
   if (isSlideshow && slides.length > 1) {
     return (
       <motion.div
@@ -1683,9 +1706,9 @@ function ImageSection({
       )}
       <div
         className={`w-full max-w-full overflow-hidden group relative bg-transparent ${
-          portraitNeedsCap ? "flex items-center justify-center" : ""
+          fitMode !== "natural" ? "flex items-center justify-center" : ""
         } ${clickable ? "cursor-zoom-in" : ""}`}
-        style={portraitNeedsCap ? { aspectRatio: "4 / 5" } : undefined}
+        style={fitMode === "cover" ? { aspectRatio: coverAspect } : undefined}
         onClick={() => clickable && onImageClick(section.src!, section.caption)}
         role={clickable ? "button" : undefined}
         tabIndex={clickable ? 0 : undefined}
@@ -1696,12 +1719,14 @@ function ImageSection({
           src={section.src}
           alt={section.caption || section.title || ""}
           className={
-            portraitNeedsCap
+            fitMode === "cover"
               ? "block w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.015]"
-              : "block w-full h-auto object-contain transition-transform duration-500 group-hover:scale-[1.015]"
+              : fitMode === "fit-height"
+                ? "block max-w-full w-auto h-auto max-h-[85vh] object-contain transition-transform duration-500 group-hover:scale-[1.015]"
+                : "block w-full h-auto object-contain transition-transform duration-500 group-hover:scale-[1.015]"
           }
           loading="lazy"
-          fallbackAspect={isPortrait ? "4 / 5" : "16 / 9"}
+          fallbackAspect={fitMode === "cover" ? coverAspect : isPortrait ? "4 / 5" : "16 / 9"}
           onError={() => setErrored(true)}
         />
         {clickable && (

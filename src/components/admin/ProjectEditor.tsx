@@ -443,6 +443,86 @@ function MediaWidthPicker({
   );
 }
 
+type ImageFit = NonNullable<Section["imageFit"]>;
+
+const IMAGE_FITS: { value: ImageFit; label: string; hint: string }[] = [
+  { value: "auto", label: "Auto", hint: "Full width. Very tall portrait images are cropped to 4:5 so they don't take over the page." },
+  { value: "natural", label: "Full width", hint: "Full width and the whole image is shown, however tall it is. Never cropped." },
+  { value: "fit-height", label: "Full height", hint: "Whole image shown, scaled so it fits within the screen height and centred. Good for tall infographics." },
+  { value: "crop", label: "Crop height", hint: "Cropped to a fixed ratio, centred on the middle of the image. Pick the ratio below." },
+];
+
+const CROP_ASPECTS: { value: string; label: string }[] = [
+  { value: "16 / 9", label: "16:9" },
+  { value: "3 / 2", label: "3:2" },
+  { value: "4 / 3", label: "4:3" },
+  { value: "1 / 1", label: "1:1" },
+  { value: "4 / 5", label: "4:5" },
+  { value: "3 / 4", label: "3:4" },
+];
+
+const PILL_ON = "bg-[color:var(--adm-accent)] text-[color:var(--adm-on-accent)] border-[color:var(--adm-accent)]";
+const PILL_OFF = "text-[color:var(--adm-muted)] border-[color:var(--adm-line-strong)] hover:border-[color:var(--adm-accent)]";
+
+function ImageFitPicker({
+  fit,
+  cropAspect,
+  onChange,
+}: {
+  fit?: ImageFit;
+  cropAspect?: string;
+  onChange: (patch: { imageFit?: ImageFit; cropAspect?: string }) => void;
+}) {
+  const current: ImageFit = fit ?? "auto";
+  const currentAspect = cropAspect ?? "16 / 9";
+  const hint = IMAGE_FITS.find((o) => o.value === current)?.hint;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-[color:var(--adm-muted)] text-xs uppercase tracking-widest">Height</span>
+        {IMAGE_FITS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() =>
+              onChange(
+                opt.value === "auto"
+                  ? { imageFit: undefined, cropAspect: undefined }
+                  : opt.value === "crop"
+                    ? { imageFit: "crop", cropAspect: currentAspect }
+                    : { imageFit: opt.value, cropAspect: undefined },
+              )
+            }
+            className={`text-[10px] uppercase tracking-widest px-2 py-1 border transition-colors ${
+              current === opt.value ? PILL_ON : PILL_OFF
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      {current === "crop" && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[color:var(--adm-muted)] text-xs uppercase tracking-widest">Ratio</span>
+          {CROP_ASPECTS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onChange({ imageFit: "crop", cropAspect: opt.value })}
+              className={`text-[10px] uppercase tracking-widest px-2 py-1 border transition-colors ${
+                currentAspect === opt.value ? PILL_ON : PILL_OFF
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {hint && <p className="text-[color:var(--adm-faint)] text-xs">{hint}</p>}
+    </div>
+  );
+}
+
 const CHECKERBOARD: CSSProperties = {
   backgroundColor: "#FFFFFF",
   backgroundImage: "conic-gradient(#E4E2DC 25%, transparent 0 50%, #E4E2DC 0 75%, transparent 0)",
@@ -1163,6 +1243,13 @@ function SectionsEditor({
                 value={sec.columns === 2 || sec.columns === 3 ? sec.columns : sec.columns === 1 ? 1 : undefined}
                 onChange={(v) => update(idx, { columns: v })}
               />
+              {!sec.slideshow && !(Array.isArray(sec.images) && sec.images.length > 1) && (
+                <ImageFitPicker
+                  fit={sec.imageFit}
+                  cropAspect={sec.cropAspect}
+                  onChange={(patch) => update(idx, patch)}
+                />
+              )}
               <CheckboxInput
                 label="Transparent background"
                 checked={!!sec.transparent}
