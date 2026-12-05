@@ -1524,10 +1524,16 @@ export function ProjectsEditor({
   data,
   onChange,
   tagSuggestions,
+  basePath = "/work",
+  defaultType = "Product Design",
 }: {
   data: Project[];
   onChange: (d: Project[]) => void;
   tagSuggestions: string[];
+  /** Public URL prefix used in the slug hint (e.g. /presentation-design-portfolio). */
+  basePath?: string;
+  /** Type applied to newly created projects. */
+  defaultType?: string;
 }) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [subTab, setSubTab] = useState<"details" | "sections">("details");
@@ -1572,10 +1578,10 @@ export function ProjectsEditor({
       title: "New Project",
       subtitle: "",
       cardDescription: "",
-      type: "Product Design",
+      type: defaultType,
       users: "",
       methods: "",
-      tags: [],
+      tags: defaultType ? [defaultType] : [],
       description: "",
       challenge: "",
       solution: "",
@@ -1810,7 +1816,7 @@ export function ProjectsEditor({
                   label="Slug (URL path)"
                   value={project.slug}
                   onChange={(v) => updateProject(selectedIdx, { slug: v })}
-                  hint="Used in the URL: /work/your-slug"
+                  hint={`Used in the URL: ${basePath}/your-slug`}
                 />
               </EditorBox>
 

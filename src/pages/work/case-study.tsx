@@ -38,6 +38,8 @@ import {
 import { renderRichText, stripRichText } from "@/lib/rich-text";
 import { isMockupDevice, isMockupLayout, type ScreenMeta } from "@/lib/device-mockup";
 import { fetchCaseStudy, unlockCaseStudy, type CaseStudyAccess } from "@/lib/case-study-access";
+import type { ProjectContentSection } from "@/lib/presentation-portfolio";
+import presentationProjectsSeed from "@/data/presentation-projects.json";
 
 function ClampedText({ children, lines = 6 }: { children: React.ReactNode; lines?: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -208,7 +210,10 @@ type CaseStudyGate =
  * Swaps a locked/deferred stub for the full case study from the API.
  * Public projects resolve immediately; protected ones wait for a password.
  */
-function useFullProject(base: Project | undefined) {
+function useFullProject(
+  base: Project | undefined,
+  section: ProjectContentSection = "projects",
+) {
   const slug = base?.slug;
   const needsFetch = Boolean(base && (base.locked || base.deferred));
   const [fetched, setFetched] = useState<
@@ -222,7 +227,7 @@ function useFullProject(base: Project | undefined) {
     if (!needsFetch || !slug) return;
     let cancelled = false;
     setFetched({ slug, gate: { status: "loading" } });
-    void fetchCaseStudy<Project>(slug, { asVisitor }).then((result) => {
+    void fetchCaseStudy<Project>(slug, { asVisitor, section }).then((result) => {
       if (cancelled) return;
       if (result.status === "ok") {
         setFetched({ slug, project: result.project, access: result.access, gate: { status: "ready" } });
@@ -235,17 +240,17 @@ function useFullProject(base: Project | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [needsFetch, slug, attempt, asVisitor]);
+  }, [needsFetch, slug, attempt, asVisitor, section]);
 
   const unlock = useCallback(
     async (password: string): Promise<string | null> => {
       if (!slug) return "Case study not found.";
-      const result = await unlockCaseStudy<Project>(slug, password);
+      const result = await unlockCaseStudy<Project>(slug, password, { section });
       if (!result.ok) return result.message;
       setFetched({ slug, project: result.project, access: result.access, gate: { status: "ready" } });
       return null;
     },
-    [slug],
+    [slug, section],
   );
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const viewAsVisitor = useCallback(() => setVisitorSlug(slug ?? null), [slug]);
@@ -538,14 +543,16 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 function ProjectNavCard({
   project,
   direction,
+  basePath = "/work",
 }: {
   project: Project;
   direction: "prev" | "next";
+  basePath?: string;
 }) {
   const isPrev = direction === "prev";
   return (
     <Link
-      href={`/work/${project.slug}`}
+      href={`${basePath}/${project.slug}`}
       className="group relative flex flex-col gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className={`flex items-center gap-2 ${isPrev ? "justify-start" : "justify-end sm:justify-start"}`}>
@@ -1849,8 +1856,22 @@ function FallbackSections({
   );
 }
 
-export default function CaseStudy({ full = false }: { full?: boolean }) {
-  const projects = useContent("projects", projectsSeed) as Project[];
+export default function CaseStudy({
+  full = false,
+  basePath = "/work",
+  section = "projects",
+  indexLabel = "All work",
+  keepReadingCopy = "Explore more product design & research case studies",
+}: {
+  full?: boolean;
+  basePath?: string;
+  section?: ProjectContentSection;
+  indexLabel?: string;
+  keepReadingCopy?: string;
+}) {
+  const seed =
+    section === "presentationProjects" ? presentationProjectsSeed : projectsSeed;
+  const projects = useContent(section, seed) as Project[];
   const visibleProjects = projects.filter((p) => !p.archived);
   const identityData = useContent("identity", identitySeed) as typeof identitySeed;
   const contactData = useContent("contact", contactSeed) as typeof contactSeed;
@@ -1859,6 +1880,7 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
   const currentIdx = visibleProjects.findIndex(p => p.slug === params.slug);
   const { project, gate, access, unlock, retry, viewAsVisitor } = useFullProject(
     visibleProjects[currentIdx],
+    section,
   );
   const prevProject = currentIdx > 0 ? visibleProjects[currentIdx - 1] : null;
   const nextProject = currentIdx < visibleProjects.length - 1 ? visibleProjects[currentIdx + 1] : null;
@@ -1870,6 +1892,8 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
     showDetail,
   );
   const { tocItems, activeId } = useTOC(displaySections);
+  const backHref = basePath;
+  const backLabel = `← ${indexLabel}`;
 
   const lenis = useLenis();
   const scrollToSection = useCallback((id: string) => {
@@ -1882,7 +1906,7 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
       <div className="min-h-[60vh] flex flex-col items-start justify-center gap-4">
         <Eyebrow>404</Eyebrow>
         <p className="font-display font-black uppercase tracking-tight text-3xl text-foreground">Project not found</p>
-        <Link href="/work" className={STATE_LINK}>← Back to Work</Link>
+        <Link href={backHref} className={STATE_LINK}>{backLabel}</Link>
       </div>
     );
   }
@@ -1897,6 +1921,8 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
         coverPoster={project.coverPoster}
         contactEmail={contactData.email?.trim()}
         onUnlock={unlock}
+        backHref={backHref}
+        backLabel={backLabel}
       />
     );
   }
@@ -1928,7 +1954,7 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
           <button type="button" onClick={retry} className={STATE_LINK}>
             Try again
           </button>
-          <Link href="/work" className={STATE_LINK}>← Back to Work</Link>
+          <Link href={backHref} className={STATE_LINK}>{backLabel}</Link>
         </div>
       </div>
     );
@@ -1960,8 +1986,8 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
           transition={{ duration: 0.8, ease: BRAND_EASE }}
         >
           <div className="hidden md:flex flex-col gap-2">
-            <Link href="/work" className={`w-max ${STATE_LINK}`}>
-              ← All work
+            <Link href={backHref} className={`w-max ${STATE_LINK}`}>
+              {backLabel}
             </Link>
             {currentIdx >= 0 && (
               <Eyebrow>
@@ -2014,8 +2040,8 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.1, ease: BRAND_EASE }}
         >
-          <Link href="/work" className={`md:hidden w-max ${STATE_LINK}`}>
-            ← All work
+          <Link href={backHref} className={`md:hidden w-max ${STATE_LINK}`}>
+            {backLabel}
           </Link>
           <h1 className="font-display font-black uppercase text-foreground leading-[0.9] tracking-tight break-words [overflow-wrap:anywhere] text-[clamp(2.5rem,6vw,6rem)]">
             {project.title}
@@ -2157,7 +2183,11 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
               transition={{ duration: 0.5, ease: BRAND_EASE }}
             >
               <Link
-                href={showDetail ? `/work/${project.slug}` : `/work/${project.slug}/full`}
+                href={
+                  showDetail
+                    ? `${basePath}/${project.slug}`
+                    : `${basePath}/${project.slug}/full`
+                }
                 id="cs-detail-toggle"
                 className={OUTLINE_BUTTON}
               >
@@ -2179,17 +2209,17 @@ export default function CaseStudy({ full = false }: { full?: boolean }) {
         <div className="flex flex-col gap-2">
           <Eyebrow>Keep reading</Eyebrow>
           <p className="text-xs text-muted-foreground">
-            Explore more product design & research case studies
+            {keepReadingCopy}
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 lg:gap-10">
           {prevProject ? (
-            <ProjectNavCard project={prevProject} direction="prev" />
+            <ProjectNavCard project={prevProject} direction="prev" basePath={basePath} />
           ) : (
             <div className="hidden sm:block" />
           )}
           {nextProject ? (
-            <ProjectNavCard project={nextProject} direction="next" />
+            <ProjectNavCard project={nextProject} direction="next" basePath={basePath} />
           ) : (
             <div className="hidden sm:block" />
           )}

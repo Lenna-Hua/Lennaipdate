@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import identitySeed from "@/data/identity.json";
 import contactSeed from "@/data/contact.json";
 import { useContent } from "@/lib/use-content";
 import { scrollPageTo, useLenis } from "@/lib/smooth-scroll";
 import { Eyebrow, SPLIT_COLUMNS } from "@/components/layout/SplitShowcase";
+import {
+  PRESENTATION_BASE,
+  isPresentationPath,
+} from "@/lib/presentation-portfolio";
 
 type Identity = typeof identitySeed;
 type Contact = typeof contactSeed;
@@ -14,6 +18,10 @@ const FOOTER_MENU = [
   { href: "/work", label: "Work" },
   { href: "/studio", label: "Studio" },
   { href: "/about", label: "About" },
+];
+
+const PRESENTATION_FOOTER_MENU = [
+  { href: PRESENTATION_BASE, label: "Home" },
 ];
 
 const linkClass =
@@ -31,6 +39,9 @@ function FooterColumn({ label, children }: { label: string; children: ReactNode 
 export function Footer() {
   const identity = useContent("identity", identitySeed) as Identity;
   const contact = useContent("contact", contactSeed) as Contact;
+  const [location] = useLocation();
+  const inPresentation = isPresentationPath(location);
+  const menu = inPresentation ? PRESENTATION_FOOTER_MENU : FOOTER_MENU;
   const lenis = useLenis();
   const year = new Date().getFullYear();
   const email = contact.email?.trim() ?? "";
@@ -63,13 +74,17 @@ export function Footer() {
             <sup className="text-[0.45em] ml-0.5">©</sup>
           </p>
           {identity.role && <p className="text-sm text-muted-foreground">{identity.role}</p>}
-          <Eyebrow className="mt-3">Crafting digital goods since 2019</Eyebrow>
+          <Eyebrow className="mt-3">
+            {inPresentation
+              ? "Presentation design portfolio"
+              : "Crafting digital goods since 2019"}
+          </Eyebrow>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-8">
           <FooterColumn label="Menu">
             <nav aria-label="Footer" className="flex flex-col gap-1.5">
-              {FOOTER_MENU.map((l) => (
+              {menu.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}

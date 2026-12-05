@@ -1,0 +1,35 @@
+[
+  {
+    "id": "presentation-1",
+    "slug": "case-study-one",
+    "title": "Case Study One",
+    "subtitle": "Replace this with your first presentation case study.",
+    "cardDescription": "Placeholder card for the presentation design portfolio.",
+    "type": "Presentation Design",
+    "users": "",
+    "methods": "",
+    "tags": ["Presentation Design"],
+    "description": "Overview placeholder. Edit this case study in Admin → Presentation.",
+    "challenge": "",
+    "solution": "",
+    "impact": "",
+    "showOverview": true,
+    "showProblem": false,
+    "showSolution": false,
+    "showImpact": false,
+    "coverImage": "",
+    "year": "2026",
+    "featured": false,
+    "archived": false,
+    "protected": false,
+    "sections": [
+      {
+        "id": "presentation-1-intro",
+        "type": "text",
+        "visibility": "always",
+        "title": "Overview",
+        "body": "This is a starter case study for the presentation design portfolio. Update the title, cover, and sections in Admin."
+      }
+    ]
+  }
+]

@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import projectsSeed from "@/data/projects.json";
+import presentationProjectsSeed from "@/data/presentation-projects.json";
 import { SITE } from "@/lib/site";
+import { PRESENTATION_BASE } from "@/lib/presentation-portfolio";
 
 const DEFAULT_TITLE = `${SITE.name} | ${SITE.role}`;
 
@@ -24,6 +26,24 @@ function titleForPath(path: string): { title: string; description: string } {
     const suffix = view === "full" ? " (Full case study)" : "";
     return {
       title: projectTitle ? `${projectTitle}${suffix} | ${SITE.name}` : `Case study | ${SITE.name}`,
+      description: project?.subtitle?.trim() || SITE.description,
+    };
+  }
+  if (clean === PRESENTATION_BASE) {
+    return {
+      title: `Presentation Design Portfolio | ${SITE.name}`,
+      description: `Presentation design case studies by ${SITE.name}.`,
+    };
+  }
+  if (clean.startsWith(`${PRESENTATION_BASE}/`)) {
+    const [slug, view] = clean.slice(`${PRESENTATION_BASE}/`.length).split("/");
+    const project = presentationProjectsSeed.find((p) => p.slug === slug);
+    const projectTitle = project?.title?.trim();
+    const suffix = view === "full" ? " (Full case study)" : "";
+    return {
+      title: projectTitle
+        ? `${projectTitle}${suffix} | ${SITE.name}`
+        : `Presentation case study | ${SITE.name}`,
       description: project?.subtitle?.trim() || SITE.description,
     };
   }

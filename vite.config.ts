@@ -7,6 +7,12 @@ import { redactProjectsForBundle } from "./lib/project-redaction.js";
 import { getAdminPassword, issueAdminToken } from "./lib/admin-auth.js";
 
 const projectsSeedPath = path.resolve(import.meta.dirname, "src", "data", "projects.json");
+const presentationProjectsSeedPath = path.resolve(
+  import.meta.dirname,
+  "src",
+  "data",
+  "presentation-projects.json",
+);
 
 function samePath(a: string, b: string): boolean {
   return path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase();
@@ -67,6 +73,7 @@ function caseStudySeedRedaction(): Plugin {
           const dataDir = path.resolve(import.meta.dirname, "src", "data");
           const sections = [
             "projects",
+            "presentationProjects",
             "about",
             "experience",
             "education",
@@ -80,8 +87,12 @@ function caseStudySeedRedaction(): Plugin {
           ] as const;
           const data: Record<string, unknown> = {};
           for (const key of sections) {
+            const fileName =
+              key === "presentationProjects"
+                ? "presentation-projects.json"
+                : `${key}.json`;
             data[key] = JSON.parse(
-              readFileSync(path.join(dataDir, `${key}.json`), "utf8"),
+              readFileSync(path.join(dataDir, fileName), "utf8"),
             );
           }
           const includeMeta = new URL(rawUrl, "http://localhost").searchParams.get("meta") === "1";
@@ -125,9 +136,18 @@ function caseStudySeedRedaction(): Plugin {
       });
     },
     load(id) {
-      if (!samePath(id.split("?")[0]!, projectsSeedPath)) return null;
-      const projects = JSON.parse(readFileSync(projectsSeedPath, "utf8")) as unknown;
-      return JSON.stringify(redactProjectsForBundle(projects, deferAll));
+      const fileId = id.split("?")[0]!;
+      if (samePath(fileId, projectsSeedPath)) {
+        const projects = JSON.parse(readFileSync(projectsSeedPath, "utf8")) as unknown;
+        return JSON.stringify(redactProjectsForBundle(projects, deferAll));
+      }
+      if (samePath(fileId, presentationProjectsSeedPath)) {
+        const projects = JSON.parse(
+          readFileSync(presentationProjectsSeedPath, "utf8"),
+        ) as unknown;
+        return JSON.stringify(redactProjectsForBundle(projects, deferAll));
+      }
+      return null;
     },
   };
 }

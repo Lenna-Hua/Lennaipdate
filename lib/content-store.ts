@@ -3,6 +3,7 @@ import { hashProjectPasswords } from "./case-study-access.js";
 import { isIncompleteProject } from "./project-redaction.js";
 
 import projectsSeed from "./data/projects.json" with { type: "json" };
+import presentationProjectsSeed from "./data/presentation-projects.json" with { type: "json" };
 import aboutSeed from "./data/about.json" with { type: "json" };
 import experienceSeed from "./data/experience.json" with { type: "json" };
 import educationSeed from "./data/education.json" with { type: "json" };
@@ -16,6 +17,7 @@ import appearanceSeed from "./data/appearance.json" with { type: "json" };
 
 export const ALLOWED_SECTIONS = [
   "projects",
+  "presentationProjects",
   "about",
   "experience",
   "education",
@@ -36,6 +38,7 @@ export function isAllowedSection(s: string): s is SectionName {
 
 const SEEDS: Record<SectionName, unknown> = {
   projects: projectsSeed,
+  presentationProjects: presentationProjectsSeed,
   about: aboutSeed,
   experience: experienceSeed,
   education: educationSeed,
@@ -52,7 +55,11 @@ const SEEDS: Record<SectionName, unknown> = {
  * New admin sections: return bundled seed for API/client but do not INSERT into
  * Postgres on first read — avoids changing live content until you Save in admin.
  */
-const SEED_ONLY_SECTIONS = new Set<SectionName>(["studio", "appearance"]);
+const SEED_ONLY_SECTIONS = new Set<SectionName>([
+  "studio",
+  "appearance",
+  "presentationProjects",
+]);
 
 export async function getSection(name: SectionName): Promise<unknown> {
   const seed = SEEDS[name];
@@ -108,7 +115,10 @@ export async function getContentSectionMeta(): Promise<
 }
 
 export async function setSection(name: SectionName, data: unknown): Promise<void> {
-  const stored = name === "projects" ? hashProjectPasswords(data) : data;
+  const stored =
+    name === "projects" || name === "presentationProjects"
+      ? hashProjectPasswords(data)
+      : data;
   await query(
     `INSERT INTO content_sections (name, data, updated_at)
      VALUES ($1, $2::jsonb, now())
@@ -128,7 +138,10 @@ function isSafeHref(v: unknown): boolean {
 export function validateSection(name: SectionName, data: unknown): string | null {
   if (typeof data !== "object" || data === null) return `Invalid ${name} payload`;
 
-  if (name === "projects" && Array.isArray(data)) {
+  if (
+    (name === "projects" || name === "presentationProjects") &&
+    Array.isArray(data)
+  ) {
     const incomplete = data.find(isIncompleteProject) as { title?: unknown } | undefined;
     if (incomplete) {
       return `"${String(incomplete.title ?? "A case study")}" hasn't finished loading from the server. Reload Admin and save again.`;
