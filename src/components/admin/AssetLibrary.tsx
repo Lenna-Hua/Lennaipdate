@@ -301,17 +301,25 @@ function UploadHint({ usage }: { usage?: MediaUsage }) {
 
 export function SectionImageUploader({
   onPicked,
+  onPickedMany,
+  multiple = false,
+  pickHint,
   accept = "image/*,video/mp4,video/webm,.gif,.mp4,.webm",
   label = "↑ Upload to library",
   usage,
 }: {
   onPicked: (url: string) => void;
+  /** Called once after a multi-file pick, with every URL that uploaded. */
+  onPickedMany?: (urls: string[]) => void;
+  multiple?: boolean;
+  /** Shown under the crop hint when multiple picking is on. */
+  pickHint?: string;
   accept?: string;
   label?: string;
   usage?: MediaUsage;
 }) {
   const upload = useAssetUpload();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   if (!upload) return null;
   return (
@@ -323,32 +331,56 @@ export function SectionImageUploader({
             : "border-[color:var(--adm-accent)] text-[color:var(--adm-accent)] hover:bg-[color:var(--adm-accent)] hover:text-[color:var(--adm-on-accent)]"
         }`}
       >
-        {busy ? "Uploading…" : label}
+        {busy || label}
         <input
           type="file"
           accept={accept}
+          multiple={multiple}
           className="hidden"
-          disabled={busy}
+          disabled={!!busy}
           onChange={async (e) => {
-            const f = e.target.files?.[0];
+            const files = [...(e.target.files ?? [])];
             e.target.value = "";
-            if (!f) return;
-            setBusy(true);
+            if (!files.length) return;
+            setBusy(files.length > 1 ? `Uploading 1 / ${files.length}…` : "Uploading…");
             setErr("");
+            const urls: string[] = [];
             try {
-              const url = await upload(f, { usage });
-              onPicked(url);
+              for (const [i, f] of files.entries()) {
+                if (files.length > 1) setBusy(`Uploading ${i + 1} / ${files.length}…`);
+                try {
+                  urls.push(
+                    await upload(f, {
+                      usage,
+                      ...(files.length > 1 ? { batch: { index: i, total: files.length } } : {}),
+                    }),
+                  );
+                } catch (e2) {
+                  if (e2 instanceof UploadCancelledError) continue;
+                  throw e2;
+                }
+              }
+              if (!urls.length) return;
+              if (onPickedMany) onPickedMany(urls);
+              else urls.forEach(onPicked);
             } catch (e2) {
               if (!(e2 instanceof UploadCancelledError)) {
                 setErr(e2 instanceof Error ? e2.message : "Upload failed.");
               }
+              if (urls.length) {
+                if (onPickedMany) onPickedMany(urls);
+                else urls.forEach(onPicked);
+              }
             } finally {
-              setBusy(false);
+              setBusy("");
             }
           }}
         />
       </label>
       <UploadHint usage={usage} />
+      {multiple && pickHint && (
+        <p className="text-[10px] text-[color:var(--adm-faint)] leading-snug">{pickHint}</p>
+      )}
       {err && <p className="text-xs text-red-400">{err}</p>}
     </div>
   );

@@ -699,9 +699,14 @@ function ImageSlideshowEditor({
       <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-[color:var(--adm-line)]">
         <SectionImageUploader
           accept="image/*,.gif,.png,.jpg,.jpeg,.webp"
-          label="+ Upload slide"
+          label="+ Upload slides"
           usage="section-image"
+          multiple
+          pickHint="Pick several images at once to add them as slides."
           onPicked={(url) => setSlides([...slides, url], [...captions, ""])}
+          onPickedMany={(urls) =>
+            setSlides([...slides, ...urls], [...captions, ...urls.map(() => "")])
+          }
         />
         <PickFromLibraryButton
           type="image"
@@ -1208,7 +1213,22 @@ function SectionsEditor({
                       accept="image/*,.gif,.png,.jpg,.jpeg,.webp"
                       label="↑ Upload image"
                       usage="section-image"
+                      multiple
+                      pickHint="Pick several images to turn this section into a slideshow."
                       onPicked={(url) => update(idx, { src: url })}
+                      onPickedMany={(urls) => {
+                        if (urls.length === 1) {
+                          update(idx, { src: urls[0] });
+                          return;
+                        }
+                        const existing = sec.src && !urls.includes(sec.src) ? [sec.src] : [];
+                        const images = [...existing, ...urls];
+                        update(idx, {
+                          slideshow: true,
+                          images,
+                          src: images[0] ?? urls[0],
+                        });
+                      }}
                     />
                     <PickFromLibraryButton
                       type="image"
