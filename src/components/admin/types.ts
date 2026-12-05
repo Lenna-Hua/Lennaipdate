@@ -85,6 +85,16 @@ export type Section = {
    * Consecutive half/third media sections share a row.
    */
   columns?: 1 | 2 | 3 | 4;
+  /**
+   * Image section height behaviour.
+   * auto (default) = full width, but very tall portraits are cropped to 4:5.
+   * natural = full width, whole image shown, never cropped.
+   * fit-height = whole image shown, capped to the screen height and centred.
+   * crop = cropped to `cropAspect` (default 16 / 9).
+   */
+  imageFit?: "auto" | "natural" | "fit-height" | "crop";
+  /** Image section: CSS aspect ratio used when imageFit = crop, e.g. "16 / 9". */
+  cropAspect?: string;
   /** Image section: turn into an interactive slideshow (click to see next image). */
   slideshow?: boolean;
   /** Image slideshow: ordered list of slide image URLs. */
