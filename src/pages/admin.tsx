@@ -13,11 +13,13 @@ import {
   Images,
   Inbox,
   PanelRight,
+  Presentation,
   Tag,
   Type,
   User,
 } from "lucide-react";
 import projectsDataRaw from "@/data/projects.json";
+import presentationProjectsDataRaw from "@/data/presentation-projects.json";
 import aboutDataRaw from "@/data/about.json";
 import experienceDataRaw from "@/data/experience.json";
 import educationDataRaw from "@/data/education.json";
@@ -28,6 +30,7 @@ import filesDataRaw from "@/data/files.json";
 import homepageDataRaw from "@/data/homepage.json";
 import studioDataRaw from "@/data/studio.json";
 import appearanceDataRaw from "@/data/appearance.json";
+import { PRESENTATION_BASE } from "@/lib/presentation-portfolio";
 
 // ── Extracted component imports ────────────────────────────────────────
 import type {
@@ -183,6 +186,7 @@ function readStoredAdminToken(): string {
 
 const defaultData: ContentData = {
   projects: projectsDataRaw as Project[],
+  presentationProjects: presentationProjectsDataRaw as Project[],
   about: aboutDataRaw as About,
   experience: experienceDataRaw as ExperienceItem[],
   education: educationDataRaw as EducationItem[],
@@ -198,12 +202,23 @@ const defaultData: ContentData = {
 /**
  * The bundle only ships card stubs for case studies (see vite.config.ts), so
  * swap any stub for the full project from the server before it can be edited.
+ * Also keep server-only projects so Save doesn't delete studies that exist
+ * live but aren't in this browser's draft/seed.
  */
 function mergeServerProjects(local: Project[], server: Project[]): Project[] {
-  return local.map((p) => {
+  const merged = local.map((p) => {
     if (!p.locked && !p.deferred) return p;
+    // Stubs may match the live record by id, or by slug after an id rematch.
     return server.find((s) => s.id === p.id) ?? server.find((s) => s.slug === p.slug) ?? p;
   });
+  // Append by id only. Shared slugs (e.g. default "new-project") are different
+  // studies and must not block a live case study from entering Admin state.
+  const localIds = new Set(merged.map((p) => p.id));
+  for (const s of server) {
+    if (localIds.has(s.id)) continue;
+    merged.push(s);
+  }
+  return merged;
 }
 
 function loadDraft(): ContentData {
@@ -349,6 +364,7 @@ type AdminTab = keyof ContentData | "inbox" | "assets" | "tags";
 /** Page the live preview jumps to when a tab opens. Tabs not listed keep the current page. */
 const PREVIEW_PATH_FOR_TAB: Partial<Record<AdminTab, string>> = {
   projects: "/work",
+  presentationProjects: PRESENTATION_BASE,
   tags: "/work",
   about: "/about",
   experience: "/about",
@@ -363,7 +379,10 @@ const TABS_WITHOUT_PREVIEW = new Set<AdminTab>(["assets", "inbox"]);
 
 /** "Pages" follows the public nav order (Home → Work → Studio → About). */
 const TAB_GROUPS: { label: string; tabs: AdminTab[] }[] = [
-  { label: "Pages", tabs: ["homepage", "projects", "studio", "about"] },
+  {
+    label: "Pages",
+    tabs: ["homepage", "projects", "presentationProjects", "studio", "about"],
+  },
   { label: "Profile", tabs: ["experience", "education", "identity", "files"] },
   { label: "Site settings", tabs: ["tags", "appearance"] },
   { label: "Library", tabs: ["assets", "inbox"] },
@@ -371,6 +390,7 @@ const TAB_GROUPS: { label: string; tabs: AdminTab[] }[] = [
 
 const TAB_ICONS: Partial<Record<AdminTab, LucideIcon>> = {
   projects: Briefcase,
+  presentationProjects: Presentation,
   tags: Tag,
   about: User,
   experience: Building2,
@@ -388,12 +408,21 @@ function buildPreviewPages(data: ContentData): PreviewPage[] {
   const pages: PreviewPage[] = [
     { group: "Pages", label: "Home", path: "/" },
     { group: "Pages", label: "Work", path: "/work" },
+    { group: "Pages", label: "Presentation", path: PRESENTATION_BASE },
     { group: "Pages", label: "About", path: "/about" },
     { group: "Pages", label: "Studio", path: "/studio" },
   ];
   for (const p of data.projects) {
     if (p.archived || !p.slug) continue;
     pages.push({ group: "Case studies", label: p.title || p.slug, path: `/work/${p.slug}` });
+  }
+  for (const p of data.presentationProjects ?? []) {
+    if (p.archived || !p.slug) continue;
+    pages.push({
+      group: "Presentation",
+      label: p.title || p.slug,
+      path: `${PRESENTATION_BASE}/${p.slug}`,
+    });
   }
   for (const g of data.gallery) {
     if (g.archived || !g.slug) continue;
@@ -482,9 +511,12 @@ export default function Admin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionToken]);
 
-  const fetchServerProjects = async (token: string): Promise<Project[] | null> => {
+  const fetchServerProjectSection = async (
+    token: string,
+    section: "projects" | "presentationProjects",
+  ): Promise<Project[] | null> => {
     try {
-      const url = `${import.meta.env.BASE_URL}api/admin/content?section=projects`;
+      const url = `${import.meta.env.BASE_URL}api/admin/content?section=${encodeURIComponent(section)}`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (res.status === 401) {
         handleLogout();
@@ -501,9 +533,25 @@ export default function Admin() {
   useEffect(() => {
     if (!sessionToken) return;
     let cancelled = false;
-    void fetchServerProjects(sessionToken).then((server) => {
-      if (cancelled || !server) return;
-      setData((prev) => ({ ...prev, projects: mergeServerProjects(prev.projects, server) }));
+    void Promise.all([
+      fetchServerProjectSection(sessionToken, "projects"),
+      fetchServerProjectSection(sessionToken, "presentationProjects"),
+    ]).then(([projects, presentationProjects]) => {
+      if (cancelled) return;
+      setData((prev) => ({
+        ...prev,
+        ...(projects
+          ? { projects: mergeServerProjects(prev.projects, projects) }
+          : {}),
+        ...(presentationProjects
+          ? {
+              presentationProjects: mergeServerProjects(
+                prev.presentationProjects ?? [],
+                presentationProjects,
+              ),
+            }
+          : {}),
+      }));
     });
     return () => {
       cancelled = true;
@@ -874,7 +922,10 @@ export default function Admin() {
       setTimeout(() => setSavedMsg(""), 4000);
       return;
     }
-    const incompleteProject = (normalizedData.projects ?? []).find((p) => p.locked || p.deferred);
+    const incompleteProject = [
+      ...(normalizedData.projects ?? []),
+      ...(normalizedData.presentationProjects ?? []),
+    ].find((p) => p.locked || p.deferred);
     if (incompleteProject) {
       setSavedMsg(
         `Error: "${incompleteProject.title}" is still loading from the server. Reload Admin and try again.`,
@@ -895,6 +946,7 @@ export default function Admin() {
     try {
       const sectionsToSave: (keyof ContentData)[] = [
         "projects",
+        "presentationProjects",
         "about",
         "experience",
         "education",
@@ -946,14 +998,31 @@ export default function Admin() {
       }
 
       // The server hashes new case study passwords — keep the hash, not the plain text, locally.
-      const serverProjects = await fetchServerProjects(sessionToken);
-      if (serverProjects) {
+      const [serverProjects, serverPresentation] = await Promise.all([
+        fetchServerProjectSection(sessionToken, "projects"),
+        fetchServerProjectSection(sessionToken, "presentationProjects"),
+      ]);
+      if (serverProjects || serverPresentation) {
         normalizedData = {
           ...normalizedData,
-          projects: normalizedData.projects.map((p) => {
-            const saved = serverProjects.find((s) => s.id === p.id);
-            return saved ? { ...p, password: saved.password } : p;
-          }),
+          ...(serverProjects
+            ? {
+                projects: normalizedData.projects.map((p) => {
+                  const saved = serverProjects.find((s) => s.id === p.id);
+                  return saved ? { ...p, password: saved.password } : p;
+                }),
+              }
+            : {}),
+          ...(serverPresentation
+            ? {
+                presentationProjects: (normalizedData.presentationProjects ?? []).map(
+                  (p) => {
+                    const saved = serverPresentation.find((s) => s.id === p.id);
+                    return saved ? { ...p, password: saved.password } : p;
+                  },
+                ),
+              }
+            : {}),
         };
         setData(normalizedData);
       }
@@ -1059,6 +1128,7 @@ export default function Admin() {
     if (tab === "files") return "Files";
     if (tab === "homepage") return "Home & Entry";
     if (tab === "projects") return "Projects";
+    if (tab === "presentationProjects") return "Presentation";
     if (tab === "studio") return "Studio";
     if (tab === "about") return "About";
     if (tab === "appearance") return "Fonts & Look";
@@ -1069,7 +1139,11 @@ export default function Admin() {
   };
 
   const allTagSuggestions = Array.from(
-    deriveTagStats(data.projects, data.gallery).keys(),
+    deriveTagStats(
+      data.projects,
+      data.gallery,
+      data.presentationProjects ?? [],
+    ).keys(),
   ).sort((a, b) => a.localeCompare(b));
 
   const showLivePreview = livePreview && !TABS_WITHOUT_PREVIEW.has(activeTab);
@@ -1314,12 +1388,25 @@ export default function Admin() {
             tagSuggestions={allTagSuggestions}
           />
         )}
+        {activeTab === "presentationProjects" && (
+          <ProjectsEditor
+            data={data.presentationProjects ?? []}
+            onChange={(d) => updateSection("presentationProjects", d)}
+            tagSuggestions={allTagSuggestions}
+            basePath={PRESENTATION_BASE}
+            defaultType="Presentation Design"
+          />
+        )}
         {activeTab === "tags" && (
           <TagsManager
             projects={data.projects}
             gallery={data.gallery}
+            presentationProjects={data.presentationProjects ?? []}
             onProjectsChange={(p) => updateSection("projects", p)}
             onGalleryChange={(g) => updateSection("gallery", g)}
+            onPresentationProjectsChange={(p) =>
+              updateSection("presentationProjects", p)
+            }
           />
         )}
         {activeTab === "about" && (

@@ -13,6 +13,7 @@ const SECTION_LABELS: Record<string, string> = {
   "": "Home",
   home: "Home",
   work: "Work",
+  "presentation-design-portfolio": "Presentation",
   studio: "Studio",
   about: "About",
   privacy: "Privacy",

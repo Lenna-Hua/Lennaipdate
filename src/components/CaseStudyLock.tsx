@@ -15,6 +15,8 @@ export function CaseStudyLock({
   coverPoster,
   contactEmail,
   onUnlock,
+  backHref = "/work",
+  backLabel = "← All work",
 }: {
   title: string;
   subtitle?: string;
@@ -24,6 +26,8 @@ export function CaseStudyLock({
   contactEmail?: string;
   /** Resolves to an error message, or null once the case study is unlocked. */
   onUnlock: (password: string) => Promise<string | null>;
+  backHref?: string;
+  backLabel?: string;
 }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -53,10 +57,10 @@ export function CaseStudyLock({
     >
       <div className="flex flex-col gap-2">
         <Link
-          href="/work"
+          href={backHref}
           className="w-max text-xs uppercase tracking-[0.2em] text-foreground underline underline-offset-4 decoration-1 hover:text-primary transition-colors"
         >
-          ← All work
+          {backLabel}
         </Link>
         <Eyebrow className="inline-flex items-center gap-2">
           <Lock className="w-3 h-3" aria-hidden="true" />

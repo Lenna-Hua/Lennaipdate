@@ -19,6 +19,7 @@ const LIVE_URL =
 /** Sections stored in production Postgres. */
 const LIVE_SECTIONS = [
   "projects",
+  "presentationProjects",
   "about",
   "experience",
   "education",
@@ -30,6 +31,10 @@ const LIVE_SECTIONS = [
   "homepage",
   "appearance",
 ];
+
+const SECTION_FILENAMES = {
+  presentationProjects: "presentation-projects.json",
+};
 
 function mergeProjectsPreservingLockedSeeds(liveProjects, existingSeedFile) {
   if (!Array.isArray(liveProjects)) return liveProjects;
@@ -81,15 +86,17 @@ async function main() {
       console.warn(`  skip ${section} — not in live payload`);
       continue;
     }
-    if (section === "projects") {
+    if (section === "projects" || section === "presentationProjects") {
+      const seedName = SECTION_FILENAMES[section] ?? `${section}.json`;
       value = mergeProjectsPreservingLockedSeeds(
         value,
-        path.join(root, "lib/data/projects.json"),
+        path.join(root, "lib/data", seedName),
       );
     }
     const json = JSON.stringify(value, null, 2) + "\n";
+    const fileName = SECTION_FILENAMES[section] ?? `${section}.json`;
     for (const dir of ["lib/data", "src/data"]) {
-      const file = path.join(root, dir, `${section}.json`);
+      const file = path.join(root, dir, fileName);
       fs.writeFileSync(file, json, "utf8");
     }
     const kb = (Buffer.byteLength(json) / 1024).toFixed(1);

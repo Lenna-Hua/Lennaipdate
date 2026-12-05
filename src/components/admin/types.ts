@@ -503,6 +503,7 @@ export type Appearance = {
 
 export type ContentData = {
   projects: Project[];
+  presentationProjects: Project[];
   about: About;
   experience: ExperienceItem[];
   education: EducationItem[];

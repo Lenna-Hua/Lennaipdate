@@ -16,6 +16,7 @@ import {
 // database from on first deploy, so the SPA can render correctly even
 // before the API responds (or if the DB is briefly unreachable).
 import projectsSeed from "@/data/projects.json";
+import presentationProjectsSeed from "@/data/presentation-projects.json";
 import aboutSeed from "@/data/about.json";
 import experienceSeed from "@/data/experience.json";
 import educationSeed from "@/data/education.json";
@@ -29,6 +30,7 @@ import appearanceSeed from "@/data/appearance.json";
 
 type ContentMap = {
   projects: unknown;
+  presentationProjects: unknown;
   about: unknown;
   experience: unknown;
   education: unknown;
@@ -43,6 +45,7 @@ type ContentMap = {
 
 const SEEDS: ContentMap = {
   projects: projectsSeed,
+  presentationProjects: presentationProjectsSeed,
   about: aboutSeed,
   experience: experienceSeed,
   education: educationSeed,
@@ -124,6 +127,10 @@ function overlayDraft(
 function buildContentMap(data: Record<string, unknown>): ContentMap {
   const merged: ContentMap = {
     projects: mergeWithSeed("projects", data.projects),
+    presentationProjects: mergeWithSeed(
+      "presentationProjects",
+      data.presentationProjects,
+    ),
     about: mergeWithSeed("about", data.about),
     experience: mergeWithSeed("experience", data.experience),
     education: mergeWithSeed("education", data.education),

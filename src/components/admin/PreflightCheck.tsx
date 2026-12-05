@@ -50,34 +50,43 @@ function findAllInlineMedia(data: ContentData): { section: string; itemLabel: st
     }
   }
 
-  for (const proj of data.projects ?? []) {
-    const label = proj.title?.trim() || proj.slug?.trim() || proj.id;
-    if (typeof proj.coverImage === "string" && proj.coverImage.startsWith("data:")) {
-      found.push({ section: "projects", itemLabel: label, field: "coverImage" });
-    }
-    if (typeof proj.logo === "string" && proj.logo.startsWith("data:")) {
-      found.push({ section: "projects", itemLabel: label, field: "logo" });
-    }
-    const allSecs = [
-      ...(proj.sections ?? []),
-      ...(proj.detailSections ?? []),
-    ];
-    for (const sec of allSecs) {
-      if (typeof sec.src === "string" && sec.src.startsWith("data:")) {
-        found.push({
-          section: "projects",
-          itemLabel: label,
-          field: `section "${sec.title || sec.id}"`,
-        });
+  const projectSections: Array<{
+    key: "projects" | "presentationProjects";
+    items: typeof data.projects;
+  }> = [
+    { key: "projects", items: data.projects ?? [] },
+    { key: "presentationProjects", items: data.presentationProjects ?? [] },
+  ];
+  for (const { key, items } of projectSections) {
+    for (const proj of items) {
+      const label = proj.title?.trim() || proj.slug?.trim() || proj.id;
+      if (typeof proj.coverImage === "string" && proj.coverImage.startsWith("data:")) {
+        found.push({ section: key, itemLabel: label, field: "coverImage" });
       }
-      if (Array.isArray(sec.images)) {
-        for (let i = 0; i < sec.images.length; i++) {
-          if (typeof sec.images[i] === "string" && sec.images[i].startsWith("data:")) {
-            found.push({
-              section: "projects",
-              itemLabel: label,
-              field: `section "${sec.title || sec.id}" image [${i + 1}]`,
-            });
+      if (typeof proj.logo === "string" && proj.logo.startsWith("data:")) {
+        found.push({ section: key, itemLabel: label, field: "logo" });
+      }
+      const allSecs = [
+        ...(proj.sections ?? []),
+        ...(proj.detailSections ?? []),
+      ];
+      for (const sec of allSecs) {
+        if (typeof sec.src === "string" && sec.src.startsWith("data:")) {
+          found.push({
+            section: key,
+            itemLabel: label,
+            field: `section "${sec.title || sec.id}"`,
+          });
+        }
+        if (Array.isArray(sec.images)) {
+          for (let i = 0; i < sec.images.length; i++) {
+            if (typeof sec.images[i] === "string" && sec.images[i].startsWith("data:")) {
+              found.push({
+                section: key,
+                itemLabel: label,
+                field: `section "${sec.title || sec.id}" image [${i + 1}]`,
+              });
+            }
           }
         }
       }
@@ -128,7 +137,7 @@ export { findInlineMediaInGallery, findAllInlineMedia };
 
 export function computePreflight(data: ContentData, storageBackend: string): PreflightInfo {
   const sectionsToCheck: (keyof ContentData)[] = [
-    "projects", "about", "experience", "education",
+    "projects", "presentationProjects", "about", "experience", "education",
     "gallery", "identity", "contact", "files", "homepage",
     "studio", "appearance",
   ];

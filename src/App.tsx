@@ -17,6 +17,8 @@ import { HrAssistant } from "@/components/HrAssistant";
 const Home = lazy(() => import("@/pages/home"));
 const WorkIndex = lazy(() => import("@/pages/work/index"));
 const CaseStudy = lazy(() => import("@/pages/work/case-study"));
+const PresentationIndex = lazy(() => import("@/pages/presentation/index"));
+const PresentationCaseStudy = lazy(() => import("@/pages/presentation/case-study"));
 const About = lazy(() => import("@/pages/about"));
 const Studio = lazy(() => import("@/pages/studio"));
 const StudioDetail = lazy(() => import("@/pages/studio-detail"));
@@ -155,6 +157,15 @@ function AppRoutes() {
       </Route>
       <Route path="/work/:slug">
         <WithLayout><PageTransition><Suspense fallback={<PageLoading />}><CaseStudy /></Suspense></PageTransition></WithLayout>
+      </Route>
+      <Route path="/presentation-design-portfolio">
+        <WithLayout><PageTransition><Suspense fallback={<PageLoading />}><PresentationIndex /></Suspense></PageTransition></WithLayout>
+      </Route>
+      <Route path="/presentation-design-portfolio/:slug/full">
+        <WithLayout><PageTransition><Suspense fallback={<PageLoading />}><PresentationCaseStudy full /></Suspense></PageTransition></WithLayout>
+      </Route>
+      <Route path="/presentation-design-portfolio/:slug">
+        <WithLayout><PageTransition><Suspense fallback={<PageLoading />}><PresentationCaseStudy /></Suspense></PageTransition></WithLayout>
       </Route>
       <Route path="/art">
         <Redirect to="/studio" />

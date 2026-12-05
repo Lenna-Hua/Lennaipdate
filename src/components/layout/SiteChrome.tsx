@@ -11,6 +11,10 @@ import { AnimatedLogo } from "@/components/layout/AnimatedLogo";
 import { FigmaArrow } from "@/components/layout/FigmaArrow";
 import { ThemeToggleCreative } from "@/components/layout/ThemeToggleCreative";
 import { FuturisticNavLink } from "@/components/layout/FuturisticNavLink";
+import {
+  PRESENTATION_BASE,
+  isPresentationPath,
+} from "@/lib/presentation-portfolio";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -19,15 +23,22 @@ const NAV_LINKS = [
   { href: "/about", label: "About" },
 ];
 
+const PRESENTATION_NAV_LINKS = [
+  { href: PRESENTATION_BASE, label: "Home" },
+];
+
 /* Contact location is free text, so the clock zone is pinned here. */
 const TIME_ZONE = "America/Toronto";
 
 function useIsActive() {
   const [location] = useLocation();
-  return (href: string) =>
-    href === "/"
-      ? location === "/" || location === "/home"
-      : location === href || location.startsWith(href + "/");
+  return (href: string) => {
+    if (href === "/") return location === "/" || location === "/home";
+    if (href === PRESENTATION_BASE) {
+      return location === PRESENTATION_BASE || location.startsWith(`${PRESENTATION_BASE}/`);
+    }
+    return location === href || location.startsWith(href + "/");
+  };
 }
 
 function useLocalTime() {
@@ -59,6 +70,10 @@ export function SiteChrome() {
   const appearance = useContent("appearance", appearanceSeed) as typeof appearanceSeed;
   const { theme, toggle } = useTheme();
   const isActive = useIsActive();
+  const [location] = useLocation();
+  const inPresentation = isPresentationPath(location);
+  const homeHref = inPresentation ? PRESENTATION_BASE : "/";
+  const navLinks = inPresentation ? PRESENTATION_NAV_LINKS : NAV_LINKS;
   const time = useLocalTime();
   const city = (contact.location ?? "").split(",")[0].trim();
   const email = contact.email?.trim() ?? "";
@@ -79,17 +94,21 @@ export function SiteChrome() {
       >
         {/* Top Lockup: Avatar (62px) + Name + Role Stacked at the Top */}
         <div className="flex flex-col items-center gap-6 pt-1 w-full">
-          <AnimatedLogo size={62} />
+          <AnimatedLogo size={62} homeHref={homeHref} />
 
           <div className="flex flex-col items-center gap-4">
             <Link
-              href="/"
+              href={homeHref}
               className="font-display font-black uppercase leading-none tracking-[0.12em] lg:tracking-[0.15em] text-[1.85rem] lg:text-[2.05rem] text-foreground hover:text-primary transition-colors duration-200 [writing-mode:vertical-rl] rotate-180"
             >
               {identity.name}
             </Link>
             <span className="text-[11px] lg:text-[12px] font-mono uppercase tracking-[0.45em] text-foreground/60 dark:text-muted-foreground [writing-mode:vertical-rl] rotate-180 whitespace-nowrap">
-              {identity.role ? `${identity.role.toUpperCase()} ${year}` : `PRODUCT DESIGNER ${year}`}
+              {inPresentation
+                ? `PRESENTATION ${year}`
+                : identity.role
+                  ? `${identity.role.toUpperCase()} ${year}`
+                  : `PRODUCT DESIGNER ${year}`}
             </span>
           </div>
         </div>
@@ -104,7 +123,7 @@ export function SiteChrome() {
       <header className="hidden md:flex fixed top-0 right-0 left-[var(--rail-w)] z-40 h-[var(--chrome-h)] items-center justify-between px-8 lg:px-12 bg-background/80 backdrop-blur-md border-b border-[#00000008] dark:border-[#ffffff0a] transition-colors duration-300">
         {/* Futuristic Nav Links with Cyber Scramble & Kinetic Arrow */}
         <nav aria-label="Main navigation" className="flex items-center gap-8 lg:gap-11 pl-5">
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <FuturisticNavLink
               key={link.href}
               href={link.href}
@@ -126,6 +145,8 @@ export function SiteChrome() {
         time={time}
         theme={theme}
         toggleTheme={toggle}
+        homeHref={homeHref}
+        navLinks={navLinks}
       />
     </>
   );
@@ -138,6 +159,8 @@ function MobileChrome({
   time,
   theme,
   toggleTheme,
+  homeHref,
+  navLinks,
 }: {
   name: string;
   email: string;
@@ -145,6 +168,8 @@ function MobileChrome({
   time: string;
   theme: "dark" | "light";
   toggleTheme: () => void;
+  homeHref: string;
+  navLinks: { href: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const isActive = useIsActive();
@@ -185,8 +210,8 @@ function MobileChrome({
     <>
       <header className="md:hidden fixed top-0 inset-x-0 z-50 h-[var(--chrome-h)] px-4 flex items-center justify-between bg-background/90 backdrop-blur-md border-b border-[#0000000a] dark:border-[#ffffff0d]">
         <div className="flex items-center gap-2.5 shrink-0">
-          <AnimatedLogo size={42} className="shrink-0" />
-          <Link href="/" className="font-display font-black uppercase tracking-tight text-xl text-foreground whitespace-nowrap">
+          <AnimatedLogo size={42} className="shrink-0" homeHref={homeHref} />
+          <Link href={homeHref} className="font-display font-black uppercase tracking-tight text-xl text-foreground whitespace-nowrap">
             {name}
           </Link>
         </div>
@@ -236,7 +261,7 @@ function MobileChrome({
           >
             <div className="flex items-center justify-between border-b border-border/15 pb-4">
               <div className="flex items-center gap-2.5">
-                <AnimatedLogo size={38} />
+                <AnimatedLogo size={38} homeHref={homeHref} />
                 <span className="font-display font-black uppercase text-lg">{name}</span>
               </div>
               <button
@@ -249,7 +274,7 @@ function MobileChrome({
             </div>
 
             <nav aria-label="Mobile navigation" className="mt-8 flex flex-col gap-4">
-              {NAV_LINKS.map((link, i) => {
+              {navLinks.map((link, i) => {
                 const active = isActive(link.href);
                 return (
                   <motion.div

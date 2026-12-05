@@ -12,9 +12,15 @@ const FRAMES = [avatarFront, avatarRight, avatarBack, avatarLeft];
 interface AnimatedLogoProps {
   className?: string;
   size?: number;
+  /** Where the logo navigates. Defaults to the main homepage. */
+  homeHref?: string;
 }
 
-export function AnimatedLogo({ className = "", size = 62 }: AnimatedLogoProps) {
+export function AnimatedLogo({
+  className = "",
+  size = 62,
+  homeHref = "/",
+}: AnimatedLogoProps) {
   const [frameIndex, setFrameIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -50,10 +56,14 @@ export function AnimatedLogo({ className = "", size = 62 }: AnimatedLogoProps) {
 
   return (
     <Link
-      href="/"
+      href={homeHref}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      aria-label="Lenna Hua: Return to homepage"
+      aria-label={
+        homeHref === "/"
+          ? "Lenna Hua: Return to homepage"
+          : "Lenna Hua: Return to presentation portfolio"
+      }
       className={`relative inline-flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${className}`}
       style={{ width: size, height: size }}
     >

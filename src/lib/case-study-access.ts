@@ -1,3 +1,5 @@
+import type { ProjectContentSection } from "@/lib/presentation-portfolio";
+
 const UNLOCKS_KEY = "lenna_case_unlocks";
 const ADMIN_TOKEN_KEY = "lenna_admin_token";
 const MAX_STORED_UNLOCKS = 20;
@@ -50,15 +52,27 @@ function readAccess(v: unknown, fallback: CaseStudyAccess): CaseStudyAccess {
   return v === "public" || v === "admin" || v === "unlock" ? v : fallback;
 }
 
+function portfolioQuery(section: ProjectContentSection): string {
+  return section === "presentationProjects"
+    ? "&portfolio=presentationProjects"
+    : "";
+}
+
 /** `asVisitor` skips the admin session and stored unlocks, so the owner can see the lock screen. */
 export async function fetchCaseStudy<P>(
   slug: string,
-  { asVisitor = false }: { asVisitor?: boolean } = {},
+  {
+    asVisitor = false,
+    section = "projects",
+  }: { asVisitor?: boolean; section?: ProjectContentSection } = {},
 ): Promise<CaseStudyResult<P>> {
   try {
-    const res = await fetch(`/api/content?case=${encodeURIComponent(slug)}`, {
-      headers: asVisitor ? {} : accessHeaders(),
-    });
+    const res = await fetch(
+      `/api/content?case=${encodeURIComponent(slug)}${portfolioQuery(section)}`,
+      {
+        headers: asVisitor ? {} : accessHeaders(),
+      },
+    );
     if (res.status === 401) return { status: "locked" };
     const body = (await res.json().catch(() => ({}))) as {
       project?: P;
@@ -77,12 +91,19 @@ export async function fetchCaseStudy<P>(
 export async function unlockCaseStudy<P>(
   slug: string,
   password: string,
+  { section = "projects" }: { section?: ProjectContentSection } = {},
 ): Promise<{ ok: true; project: P; access: CaseStudyAccess } | { ok: false; message: string }> {
   try {
     const res = await fetch("/api/content", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, password }),
+      body: JSON.stringify({
+        slug,
+        password,
+        ...(section === "presentationProjects"
+          ? { portfolio: "presentationProjects" }
+          : {}),
+      }),
     });
     const body = (await res.json().catch(() => ({}))) as {
       project?: P;

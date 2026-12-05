@@ -72,8 +72,18 @@ function readAdminToken(req: VercelRequest): string | undefined {
   return undefined;
 }
 
-async function findPublishedProject(slug: string): Promise<ProjectRecord | null> {
-  const projects = await getSection("projects");
+function resolvePortfolioSection(
+  portfolio: unknown,
+): "projects" | "presentationProjects" {
+  return portfolio === "presentationProjects" ? "presentationProjects" : "projects";
+}
+
+async function findPublishedProject(
+  slug: string,
+  portfolio: unknown = "projects",
+): Promise<ProjectRecord | null> {
+  const section = resolvePortfolioSection(portfolio);
+  const projects = await getSection(section);
   if (!Array.isArray(projects)) return null;
   const match = projects.find(
     (p): p is ProjectRecord =>
@@ -82,9 +92,9 @@ async function findPublishedProject(slug: string): Promise<ProjectRecord | null>
   return match && match.archived !== true ? match : null;
 }
 
-/** GET /api/content?case=<slug> — full case study when it's public or the caller holds an unlock. */
+/** GET /api/content?case=<slug>&portfolio=… — full case study when public or unlocked. */
 async function handleCaseRead(req: VercelRequest, res: VercelResponse, slug: string) {
-  const project = await findPublishedProject(slug);
+  const project = await findPublishedProject(slug, req.query["portfolio"]);
   if (!project) {
     res.status(404).json({ error: "Case study not found" });
     return;
@@ -113,7 +123,9 @@ async function handleCaseUnlock(req: VercelRequest, res: VercelResponse) {
   const body = readBody(req);
   const slug = typeof body.slug === "string" ? body.slug : "";
   const password = typeof body.password === "string" ? body.password : "";
-  const project = slug ? await findPublishedProject(slug) : null;
+  const project = slug
+    ? await findPublishedProject(slug, body.portfolio)
+    : null;
   if (!project) {
     res.status(404).json({ error: "Case study not found" });
     return;
@@ -163,7 +175,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     try {
       const data = await getSection(section);
-      res.json(section === "projects" ? redactProjectsForPublic(data) : data);
+      res.json(
+        section === "projects" || section === "presentationProjects"
+          ? redactProjectsForPublic(data)
+          : data,
+      );
     } catch (err) {
       console.error("[content] read failed", err);
       res.status(500).json({ error: "Failed to load section" });
@@ -172,7 +188,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   try {
     const all = await getAllSections();
-    const publicContent = { ...all, projects: redactProjectsForPublic(all.projects) };
+    const publicContent = {
+      ...all,
+      projects: redactProjectsForPublic(all.projects),
+      presentationProjects: redactProjectsForPublic(all.presentationProjects),
+    };
     const includeMeta = req.query["meta"] === "1";
     if (!includeMeta) {
       res.json(publicContent);
