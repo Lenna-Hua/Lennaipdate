@@ -484,8 +484,14 @@ export function GalleryEditor({
               </button>
               <SectionImageUploader
                 usage="artwork"
+                multiple
+                pickHint="Pick several images at once."
+                label="+ Upload images"
                 onPicked={(url) =>
                   update(selectedIdx, { images: [...(item.images ?? []), url] })
+                }
+                onPickedMany={(urls) =>
+                  update(selectedIdx, { images: [...(item.images ?? []), ...urls] })
                 }
               />
               <PickFromLibraryButton
