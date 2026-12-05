@@ -202,12 +202,24 @@ const defaultData: ContentData = {
 /**
  * The bundle only ships card stubs for case studies (see vite.config.ts), so
  * swap any stub for the full project from the server before it can be edited.
+ * Also keep server-only projects so Save doesn't delete studies that exist
+ * live but aren't in this browser's draft/seed.
  */
 function mergeServerProjects(local: Project[], server: Project[]): Project[] {
-  return local.map((p) => {
+  const merged = local.map((p) => {
     if (!p.locked && !p.deferred) return p;
     return server.find((s) => s.id === p.id) ?? server.find((s) => s.slug === p.slug) ?? p;
   });
+  const localIds = new Set(merged.map((p) => p.id));
+  const localSlugs = new Set(
+    merged.map((p) => p.slug).filter((slug): slug is string => Boolean(slug)),
+  );
+  for (const s of server) {
+    if (localIds.has(s.id)) continue;
+    if (s.slug && localSlugs.has(s.slug)) continue;
+    merged.push(s);
+  }
+  return merged;
 }
 
 function loadDraft(): ContentData {
@@ -1128,7 +1140,11 @@ export default function Admin() {
   };
 
   const allTagSuggestions = Array.from(
-    deriveTagStats(data.projects, data.gallery).keys(),
+    deriveTagStats(
+      data.projects,
+      data.gallery,
+      data.presentationProjects ?? [],
+    ).keys(),
   ).sort((a, b) => a.localeCompare(b));
 
   const showLivePreview = livePreview && !TABS_WITHOUT_PREVIEW.has(activeTab);
@@ -1386,8 +1402,12 @@ export default function Admin() {
           <TagsManager
             projects={data.projects}
             gallery={data.gallery}
+            presentationProjects={data.presentationProjects ?? []}
             onProjectsChange={(p) => updateSection("projects", p)}
             onGalleryChange={(g) => updateSection("gallery", g)}
+            onPresentationProjectsChange={(p) =>
+              updateSection("presentationProjects", p)
+            }
           />
         )}
         {activeTab === "about" && (

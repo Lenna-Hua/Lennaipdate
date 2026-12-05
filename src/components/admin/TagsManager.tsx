@@ -1,5 +1,5 @@
 /**
- * TagsManager — rename, merge, and delete tags across all projects and gallery items.
+ * TagsManager — rename, merge, and delete tags across work, presentation, and gallery.
  */
 import { useState } from "react";
 import type { Project, GalleryItem } from "./types";
@@ -9,19 +9,46 @@ import type { Project, GalleryItem } from "./types";
 export function deriveTagStats(
   projects: Project[],
   gallery: GalleryItem[],
-): Map<string, { projects: string[]; gallery: string[] }> {
-  const sets = new Map<string, { projects: Set<string>; gallery: Set<string> }>();
-  const bump = (raw: string, kind: "projects" | "gallery", id: string) => {
+  presentationProjects: Project[] = [],
+): Map<
+  string,
+  { projects: string[]; gallery: string[]; presentation: string[] }
+> {
+  const sets = new Map<
+    string,
+    { projects: Set<string>; gallery: Set<string>; presentation: Set<string> }
+  >();
+  const bump = (
+    raw: string,
+    kind: "projects" | "gallery" | "presentation",
+    id: string,
+  ) => {
     const k = (raw ?? "").trim();
     if (!k) return;
-    if (!sets.has(k)) sets.set(k, { projects: new Set(), gallery: new Set() });
+    if (!sets.has(k)) {
+      sets.set(k, {
+        projects: new Set(),
+        gallery: new Set(),
+        presentation: new Set(),
+      });
+    }
     sets.get(k)![kind].add(id);
   };
   for (const p of projects) for (const t of p.tags ?? []) bump(t, "projects", p.id);
+  for (const p of presentationProjects) {
+    for (const t of p.tags ?? []) bump(t, "presentation", p.id);
+  }
   for (const g of gallery) for (const t of g.tags ?? []) bump(t, "gallery", g.id);
-  const out = new Map<string, { projects: string[]; gallery: string[] }>();
+  const out = new Map<
+    string,
+    { projects: string[]; gallery: string[]; presentation: string[] }
+  >();
   for (const [k, v] of sets) {
-    out.set(k, { projects: Array.from(v.projects), gallery: Array.from(v.gallery) });
+    out.set(k, {
+      projects: Array.from(v.projects),
+      gallery: Array.from(v.gallery),
+      presentation: Array.from(v.presentation),
+    });
   }
   return out;
 }
@@ -37,46 +64,67 @@ function rewriteTags(tags: string[], rewrite: (t: string) => string | null): str
   return out;
 }
 
+type TagRewriteResult = {
+  projects: Project[];
+  gallery: GalleryItem[];
+  presentationProjects: Project[];
+};
+
 function applyTagRename(
   projects: Project[],
   gallery: GalleryItem[],
+  presentationProjects: Project[],
   from: string,
   to: string,
-): { projects: Project[]; gallery: GalleryItem[] } {
+): TagRewriteResult {
   const target = to.trim();
-  if (!target) return { projects, gallery };
+  if (!target) return { projects, gallery, presentationProjects };
   const fn = (t: string) => (t === from ? target : t);
   return {
     projects: projects.map((p) => ({ ...p, tags: rewriteTags(p.tags ?? [], fn) })),
     gallery: gallery.map((g) => ({ ...g, tags: rewriteTags(g.tags ?? [], fn) })),
+    presentationProjects: presentationProjects.map((p) => ({
+      ...p,
+      tags: rewriteTags(p.tags ?? [], fn),
+    })),
   };
 }
 
 function applyTagMerge(
   projects: Project[],
   gallery: GalleryItem[],
+  presentationProjects: Project[],
   sources: string[],
   target: string,
-): { projects: Project[]; gallery: GalleryItem[] } {
+): TagRewriteResult {
   const tgt = target.trim();
-  if (!tgt) return { projects, gallery };
+  if (!tgt) return { projects, gallery, presentationProjects };
   const set = new Set(sources);
   const fn = (t: string) => (set.has(t) ? tgt : t);
   return {
     projects: projects.map((p) => ({ ...p, tags: rewriteTags(p.tags ?? [], fn) })),
     gallery: gallery.map((g) => ({ ...g, tags: rewriteTags(g.tags ?? [], fn) })),
+    presentationProjects: presentationProjects.map((p) => ({
+      ...p,
+      tags: rewriteTags(p.tags ?? [], fn),
+    })),
   };
 }
 
 function applyTagDelete(
   projects: Project[],
   gallery: GalleryItem[],
+  presentationProjects: Project[],
   tag: string,
-): { projects: Project[]; gallery: GalleryItem[] } {
+): TagRewriteResult {
   const fn = (t: string) => (t === tag ? null : t);
   return {
     projects: projects.map((p) => ({ ...p, tags: rewriteTags(p.tags ?? [], fn) })),
     gallery: gallery.map((g) => ({ ...g, tags: rewriteTags(g.tags ?? [], fn) })),
+    presentationProjects: presentationProjects.map((p) => ({
+      ...p,
+      tags: rewriteTags(p.tags ?? [], fn),
+    })),
   };
 }
 
@@ -85,21 +133,27 @@ function applyTagDelete(
 export function TagsManager({
   projects,
   gallery,
+  presentationProjects = [],
   onProjectsChange,
   onGalleryChange,
+  onPresentationProjectsChange,
 }: {
   projects: Project[];
   gallery: GalleryItem[];
+  presentationProjects?: Project[];
   onProjectsChange: (p: Project[]) => void;
   onGalleryChange: (g: GalleryItem[]) => void;
+  onPresentationProjectsChange?: (p: Project[]) => void;
 }) {
-  const stats = deriveTagStats(projects, gallery);
+  const stats = deriveTagStats(projects, gallery, presentationProjects);
   const tags = Array.from(stats.entries())
     .map(([tag, refs]) => ({
       tag,
       projects: refs.projects,
       gallery: refs.gallery,
-      total: refs.projects.length + refs.gallery.length,
+      presentation: refs.presentation,
+      total:
+        refs.projects.length + refs.gallery.length + refs.presentation.length,
     }))
     .sort((a, b) => b.total - a.total || a.tag.localeCompare(b.tag));
 
@@ -110,9 +164,10 @@ export function TagsManager({
   const [mergeTarget, setMergeTarget] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
-  const apply = (next: { projects: Project[]; gallery: GalleryItem[] }) => {
+  const apply = (next: TagRewriteResult) => {
     onProjectsChange(next.projects);
     onGalleryChange(next.gallery);
+    onPresentationProjectsChange?.(next.presentationProjects);
   };
 
   const lowerCounts = new Map<string, number>();
@@ -137,7 +192,7 @@ export function TagsManager({
         <div>
           <h2 className="text-[color:var(--adm-text)] text-lg font-serif">Tags ({tags.length})</h2>
           <p className="text-[color:var(--adm-muted)] text-xs mt-1 max-w-xl">
-            Rename, merge, or delete tags across all projects and gallery items at
+            Rename, merge, or delete tags across Work, Presentation, and Studio at
             once. Click <span className="text-[color:var(--adm-accent)]">Save to Site</span> after
             changes to publish. Rows highlighted gold are duplicate-casing variants.
           </p>
@@ -153,12 +208,12 @@ export function TagsManager({
 
       {tags.length === 0 && (
         <p className="text-[color:var(--adm-faint)] text-sm italic">
-          No tags in use yet. Add some on the Projects or Studio tabs.
+          No tags in use yet. Add some on the Projects, Presentation, or Studio tabs.
         </p>
       )}
 
       <div className="flex flex-col gap-1.5">
-        {filtered.map(({ tag, projects: pIds, gallery: gIds, total }) => {
+        {filtered.map(({ tag, projects: pIds, gallery: gIds, presentation: prIds, total }) => {
           const isDup = (lowerCounts.get(tag.toLowerCase()) ?? 0) > 1;
           const renaming = renamingTag === tag;
           const merging = mergingTag === tag;
@@ -177,6 +232,7 @@ export function TagsManager({
                   </span>
                   <span className="text-[10px] text-[color:var(--adm-muted)] uppercase tracking-widest whitespace-nowrap">
                     {pIds.length} project{pIds.length === 1 ? "" : "s"} ·{" "}
+                    {prIds.length} presentation{prIds.length === 1 ? "" : "s"} ·{" "}
                     {gIds.length} artwork{gIds.length === 1 ? "" : "s"}
                   </span>
                   {isDup && (
@@ -230,7 +286,15 @@ export function TagsManager({
                       if (e.key === "Enter") {
                         const v = renameValue.trim();
                         if (v && v !== tag)
-                          apply(applyTagRename(projects, gallery, tag, v));
+                          apply(
+                            applyTagRename(
+                              projects,
+                              gallery,
+                              presentationProjects,
+                              tag,
+                              v,
+                            ),
+                          );
                         setRenamingTag(null);
                       }
                     }}
@@ -240,7 +304,15 @@ export function TagsManager({
                     onClick={() => {
                       const v = renameValue.trim();
                       if (v && v !== tag)
-                        apply(applyTagRename(projects, gallery, tag, v));
+                        apply(
+                          applyTagRename(
+                            projects,
+                            gallery,
+                            presentationProjects,
+                            tag,
+                            v,
+                          ),
+                        );
                       setRenamingTag(null);
                     }}
                     className="text-xs uppercase tracking-widest border border-[color:var(--adm-accent)] text-[color:var(--adm-accent)] px-3 py-1.5 hover:bg-[color:var(--adm-accent)] hover:text-[color:var(--adm-on-accent)] transition-colors"
@@ -276,7 +348,15 @@ export function TagsManager({
                     disabled={!mergeTarget}
                     onClick={() => {
                       if (!mergeTarget) return;
-                      apply(applyTagMerge(projects, gallery, [tag], mergeTarget));
+                      apply(
+                        applyTagMerge(
+                          projects,
+                          gallery,
+                          presentationProjects,
+                          [tag],
+                          mergeTarget,
+                        ),
+                      );
                       setMergingTag(null);
                     }}
                     className="text-xs uppercase tracking-widest border border-[color:var(--adm-accent)] text-[color:var(--adm-accent)] px-3 py-1.5 hover:bg-[color:var(--adm-accent)] hover:text-[color:var(--adm-on-accent)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
@@ -299,7 +379,14 @@ export function TagsManager({
                   </span>
                   <button
                     onClick={() => {
-                      apply(applyTagDelete(projects, gallery, tag));
+                      apply(
+                        applyTagDelete(
+                          projects,
+                          gallery,
+                          presentationProjects,
+                          tag,
+                        ),
+                      );
                       setConfirmDelete(null);
                     }}
                     className="text-xs uppercase tracking-widest border border-red-400 text-red-400 px-3 py-1.5 hover:bg-red-400 hover:text-[color:var(--adm-on-accent)] transition-colors"
